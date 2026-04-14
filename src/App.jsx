@@ -6,12 +6,14 @@ import { SalesExpenses } from './pages/SalesExpenses'
 import { Orders } from './pages/Orders'
 import { Resellers } from './pages/Resellers'
 import { Transfers } from './pages/Transfers'
+import { Reports } from './pages/Reports'
 import { 
   LayoutDashboard, 
   TrendingUp, 
   Package, 
   Users, 
   ArrowRightLeft, 
+  BarChart3,
   LogOut,
   Menu,
   X
@@ -43,6 +45,7 @@ function App() {
     { id: 'orders', label: 'Orders', icon: Package, component: Orders },
     { id: 'resellers', label: 'Resellers', icon: Users, component: Resellers },
     { id: 'transfers', label: 'Transfers', icon: ArrowRightLeft, component: Transfers },
+    { id: 'reports', label: 'Reports', icon: BarChart3, component: Reports },
   ]
 
   const ActiveComponent = tabs.find(t => t.id === activeTab)?.component || Summary
