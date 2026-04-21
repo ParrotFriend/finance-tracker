@@ -13,6 +13,7 @@ export const Resellers = () => {
   const { data: shipments, insert: insertShipment, remove: removeShipment } = useData('shipments')
   const { data: remittances, insert: insertRemittance, remove: removeRemittance } = useData('remittances')
   const { data: accounts } = useData('accounts')
+  const { insert: insertTransaction, remove: removeTransaction } = useData('transactions')
   
   const itemSuggestions = useSuggestions('shipments', 'items_description')
   
@@ -36,6 +37,7 @@ export const Resellers = () => {
     reseller_id: '',
     date: getCurrentDate(),
     amount: '',
+    transfer_fee: '',
     account_id: '',
   })
 
@@ -87,12 +89,46 @@ export const Resellers = () => {
     e.preventDefault()
     try {
       const amount = parseFloat(remittanceFormData.amount)
-      await insertRemittance({
-        ...remittanceFormData,
-        amount,
+      const transferFee = parseFloat(remittanceFormData.transfer_fee || 0)
+      const netSales = amount - transferFee
+      
+      const resellerName = resellers.find(r => r.id === remittanceFormData.reseller_id)?.name || 'Reseller'
+      
+      // Create sales transaction (net amount after fee)
+      const salesTransactionData = await insertTransaction({
+        account_id: remittanceFormData.account_id,
+        date: remittanceFormData.date,
+        type: 'sale',
+        amount: netSales,
+        description: `Remittance from ${resellerName}`,
+        customer_name: resellerName,
       })
       
-      // Update reseller balance
+      // Create expense transaction if there's a transfer fee
+      let expenseTransactionData = null
+      if (transferFee > 0) {
+        expenseTransactionData = await insertTransaction({
+          account_id: remittanceFormData.account_id,
+          date: remittanceFormData.date,
+          type: 'expense',
+          amount: transferFee,
+          description: `Transfer fee for remittance from ${resellerName}`,
+          customer_name: '',
+        })
+      }
+      
+      // Create remittance record with transaction references
+      await insertRemittance({
+        reseller_id: remittanceFormData.reseller_id,
+        account_id: remittanceFormData.account_id,
+        date: remittanceFormData.date,
+        amount: amount,
+        transfer_fee: transferFee,
+        sales_transaction_id: salesTransactionData[0]?.id || null,
+        expense_transaction_id: expenseTransactionData ? (expenseTransactionData[0]?.id || null) : null,
+      })
+      
+      // Update reseller balance (subtract remittance amount)
       const reseller = resellers.find(r => r.id === remittanceFormData.reseller_id)
       if (reseller) {
         await updateReseller(reseller.id, {
@@ -105,6 +141,7 @@ export const Resellers = () => {
         reseller_id: '',
         date: getCurrentDate(),
         amount: '',
+        transfer_fee: '',
         account_id: '',
       })
     } catch (error) {
@@ -118,6 +155,35 @@ export const Resellers = () => {
         await removeReseller(reseller.id)
       } catch (error) {
         alert('Error deleting reseller: ' + error.message)
+      }
+    }
+  }
+
+  const handleDeleteRemittance = async (remittance) => {
+    if (confirm('Delete this remittance? This will also remove the associated sales and expense transactions.')) {
+      try {
+        // Delete associated sales transaction
+        if (remittance.sales_transaction_id) {
+          await removeTransaction(remittance.sales_transaction_id)
+        }
+        
+        // Delete associated expense transaction if exists
+        if (remittance.expense_transaction_id) {
+          await removeTransaction(remittance.expense_transaction_id)
+        }
+        
+        // Restore reseller balance
+        const reseller = resellers.find(r => r.id === remittance.reseller_id)
+        if (reseller) {
+          await updateReseller(reseller.id, {
+            current_balance: parseFloat(reseller.current_balance) + parseFloat(remittance.amount)
+          })
+        }
+        
+        // Delete remittance
+        await removeRemittance(remittance.id)
+      } catch (error) {
+        alert('Error deleting remittance: ' + error.message)
       }
     }
   }
@@ -149,6 +215,8 @@ export const Resellers = () => {
       return reseller?.name || 'Unknown'
     }},
     { label: 'Amount', key: 'amount', render: (val) => formatCurrency(val) },
+    { label: 'Transfer Fee', key: 'transfer_fee', render: (val) => formatCurrency(val || 0) },
+    { label: 'Net Sales', key: 'amount', render: (val, row) => formatCurrency(parseFloat(val) - parseFloat(row.transfer_fee || 0)) },
     { label: 'Account', key: 'account_id', render: (val) => {
       const account = accounts.find(a => a.id === val)
       return account?.name || 'Unknown'
@@ -246,9 +314,7 @@ export const Resellers = () => {
           <Table
             columns={remittanceColumns}
             data={remittances}
-            onDelete={(r) => {
-              if (confirm('Delete this remittance?')) removeRemittance(r.id)
-            }}
+            onDelete={handleDeleteRemittance}
           />
         </div>
       </div>
@@ -345,6 +411,14 @@ export const Resellers = () => {
             onChange={(e) => setRemittanceFormData({ ...remittanceFormData, amount: e.target.value })}
             placeholder="0.00"
             required
+          />
+          <Input
+            label="Transfer Fee (Optional)"
+            type="number"
+            step="0.01"
+            value={remittanceFormData.transfer_fee}
+            onChange={(e) => setRemittanceFormData({ ...remittanceFormData, transfer_fee: e.target.value })}
+            placeholder="0.00"
           />
           <Select
             label="Payment Account"

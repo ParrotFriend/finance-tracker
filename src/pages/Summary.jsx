@@ -54,9 +54,10 @@ export const Summary = () => {
       }
     })
     
-    // Add remittances to accounts
+   // Add OLD remittances to accounts (remittances without linked transactions)
     remittances.forEach(remittance => {
-      if (balances[remittance.account_id] !== undefined) {
+      // Only add if it's an OLD remittance (no sales_transaction_id)
+      if (!remittance.sales_transaction_id && balances[remittance.account_id] !== undefined) {
         balances[remittance.account_id] += parseFloat(remittance.amount || 0)
       }
     })
