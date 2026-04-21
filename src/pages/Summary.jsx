@@ -31,13 +31,14 @@ export const Summary = () => {
       balances[account.id] = parseFloat(account.initial_balance || 0)
     })
     
-    // Add sales and subtract expenses
+    // Add sales and subtract expenses (but skip transfer fee expenses)
     transactions.forEach(transaction => {
       if (balances[transaction.account_id] !== undefined) {
         const amount = parseFloat(transaction.amount || 0)
         if (transaction.type === 'sale') {
           balances[transaction.account_id] += amount
-        } else if (transaction.type === 'expense') {
+        } else if (transaction.type === 'expense' && !transaction.is_transfer_fee) {
+          // Only deduct regular expenses, skip transfer fees
           balances[transaction.account_id] -= amount
         }
       }
@@ -54,7 +55,7 @@ export const Summary = () => {
       }
     })
     
-   // Add OLD remittances to accounts (remittances without linked transactions)
+    // Add OLD remittances to accounts (remittances without linked transactions)
     remittances.forEach(remittance => {
       // Only add if it's an OLD remittance (no sales_transaction_id)
       if (!remittance.sales_transaction_id && balances[remittance.account_id] !== undefined) {

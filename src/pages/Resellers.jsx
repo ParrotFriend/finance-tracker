@@ -94,7 +94,7 @@ export const Resellers = () => {
       
       const resellerName = resellers.find(r => r.id === remittanceFormData.reseller_id)?.name || 'Reseller'
       
-      // Create sales transaction (net amount after fee)
+      // Create sales transaction (net amount that goes to account)
       const salesTransactionData = await insertTransaction({
         account_id: remittanceFormData.account_id,
         date: remittanceFormData.date,
@@ -102,9 +102,11 @@ export const Resellers = () => {
         amount: netSales,
         description: `Remittance from ${resellerName}`,
         customer_name: resellerName,
+        is_transfer_fee: false,
       })
       
       // Create expense transaction if there's a transfer fee
+      // This will show in Sales & Expenses but WON'T affect account balance
       let expenseTransactionData = null
       if (transferFee > 0) {
         expenseTransactionData = await insertTransaction({
@@ -114,6 +116,7 @@ export const Resellers = () => {
           amount: transferFee,
           description: `Transfer fee for remittance from ${resellerName}`,
           customer_name: '',
+          is_transfer_fee: true,
         })
       }
       
