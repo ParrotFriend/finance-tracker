@@ -9,14 +9,22 @@ export const useData = (table) => {
   const fetchData = async () => {
     try {
       setLoading(true)
-      const { data: result, error } = await supabase
+      const { data: result, error, count } = await supabase
         .from(table)
-        .select('*')
-        .limit(100000)
-        .order('created_at', { ascending: false })
+        .select('*', { count: 'exact' })
+      .order('created_at', { ascending: false })
 
       if (error) throw error
-      setData(result || [])
+
+        console.log(
+          table,
+          "Fetched:",
+          result?.length,
+          "Total:",
+          count
+        )
+
+        setData(result || [])
     } catch (err) {
       setError(err.message)
     } finally {
