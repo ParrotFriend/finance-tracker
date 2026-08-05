@@ -12,6 +12,8 @@ export const Summary = () => {
   const { data: transfers } = useData('transfers')
   const { data: orders } = useData('orders')
   const { data: remittances } = useData('remittances')
+
+    console.log("SUMMARY TRANSACTIONS:", transactions)
   
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingAccount, setEditingAccount] = useState(null)

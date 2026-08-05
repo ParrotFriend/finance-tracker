@@ -28,6 +28,10 @@ export const SalesExpenses = () => {
   const handleSubmit = async (e) => {
     e.preventDefault()
     try {
+        console.log("SAVING:", {
+        ...formData,
+        amount: parseFloat(formData.amount),
+      })
       await insert({
         ...formData,
         amount: parseFloat(formData.amount),
