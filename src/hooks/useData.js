@@ -7,30 +7,41 @@ export const useData = (table) => {
   const [error, setError] = useState(null)
 
   const fetchData = async () => {
-    try {
-      setLoading(true)
-      const { data: result, error, count } = await supabase
+  try {
+    setLoading(true)
+
+    let allData = []
+    let from = 0
+    const pageSize = 1000
+
+    while (true) {
+      const { data: result, error } = await supabase
         .from(table)
-        .select('*', { count: 'exact' })
-      .order('created_at', { ascending: false })
+        .select('*')
+        .order('created_at', { ascending: false })
+        .range(from, from + pageSize - 1)
 
       if (error) throw error
 
-        console.log(
-          table,
-          "Fetched:",
-          result?.length,
-          "Total:",
-          count
-        )
+      allData = [...allData, ...(result || [])]
 
-        setData(result || [])
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
+      if (!result || result.length < pageSize) {
+        break
+      }
+
+      from += pageSize
     }
+
+    console.log(table, "TOTAL LOADED:", allData.length)
+
+    setData(allData)
+
+  } catch (err) {
+    setError(err.message)
+  } finally {
+    setLoading(false)
   }
+}
 
   useEffect(() => {
     fetchData()
