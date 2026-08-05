@@ -12,6 +12,7 @@ export const useData = (table) => {
       const { data: result, error } = await supabase
         .from(table)
         .select('*')
+        .limit(100000)
         .order('created_at', { ascending: false })
 
       if (error) throw error
